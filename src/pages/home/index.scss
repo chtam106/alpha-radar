@@ -156,7 +156,7 @@
 
   &__unlock-slider &__unlock-tick {
     &[data-index='0'],
-    &[data-index='7'] {
+    &[data-index='10'] {
       display: none;
     }
   }
@@ -228,6 +228,12 @@
     &__list-status {
       align-items: flex-start;
       flex-direction: column;
+      gap: 20px;
+      margin-top: 0;
+    }
+
+    &__unlock-slider &__unlock-control {
+      padding-bottom: 8px;
     }
 
     &__list-status-meta {
@@ -239,6 +245,7 @@
     &__list-actions {
       width: 100%;
       margin-left: 0;
+      gap: 12px;
     }
 
     &__reset-filters,

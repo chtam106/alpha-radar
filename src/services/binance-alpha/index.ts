@@ -6,7 +6,6 @@ const SPOT_MARKET_INFO_ENDPOINT = 'https://api.binance.com/api/v3/exchangeInfo';
 const FUTURES_MARKET_INFO_ENDPOINT = 'https://fapi.binance.com/fapi/v1/exchangeInfo';
 
 const BSC_CHAIN_ID = '56';
-const MAX_UNLOCKED_PERCENT = 35;
 
 export interface BscAlphaToken {
   tokenId: string;
@@ -301,11 +300,7 @@ export async function fetchBscAlphaTokens(signal?: AbortSignal): Promise<BscAlph
     .flatMap((token): BscAlphaToken[] => {
       const coinMarketCapSupply = findCoinMarketCapSupply(token);
       const { totalSupply, unlockedPercent } = coinMarketCapSupply ?? token;
-      if (
-        totalSupply === null ||
-        unlockedPercent === null ||
-        unlockedPercent > MAX_UNLOCKED_PERCENT
-      ) {
+      if (totalSupply === null || unlockedPercent === null) {
         return [];
       }
 

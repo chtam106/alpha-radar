@@ -55,12 +55,14 @@ const TOTAL_SUPPLY_FILTERS = [
   { label: '10B', value: 10_000_000_000 }
 ] as const;
 type TotalSupplyFilter = (typeof TOTAL_SUPPLY_FILTERS)[number]['value'];
-const MIN_UNLOCK_FILTERS = [0, 5, 10, 15, 20, 25, 30] as const;
+const UNLOCK_STEP = 10;
+const UNLOCK_MAX = 100;
+const MIN_UNLOCK_FILTERS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90] as const;
 type MinUnlockFilter = (typeof MIN_UNLOCK_FILTERS)[number];
 const DEFAULT_MIN_UNLOCK_FILTER: MinUnlockFilter = 0;
-const UNLOCK_FILTERS = [5, 10, 15, 20, 25, 30, 35] as const;
+const UNLOCK_FILTERS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
 type UnlockFilter = (typeof UNLOCK_FILTERS)[number];
-const DEFAULT_UNLOCK_FILTER: UnlockFilter = 35;
+const DEFAULT_UNLOCK_FILTER: UnlockFilter = UNLOCK_MAX;
 type FilterPreference = {
   totalSupplyFilters: TotalSupplyFilter[];
   minUnlockFilter: MinUnlockFilter;
@@ -258,8 +260,14 @@ function UnlockRangeSlider({
   const range = draft ?? [minimum, maximum];
 
   function commitRange(value: number[]) {
-    const min = Math.min(30, Math.max(0, Math.round(value[0] / 5) * 5));
-    const max = Math.min(35, Math.max(5, Math.round(value[1] / 5) * 5));
+    const min = Math.min(
+      UNLOCK_MAX - UNLOCK_STEP,
+      Math.max(0, Math.round(value[0] / UNLOCK_STEP) * UNLOCK_STEP)
+    );
+    const max = Math.min(
+      UNLOCK_MAX,
+      Math.max(UNLOCK_STEP, Math.round(value[1] / UNLOCK_STEP) * UNLOCK_STEP)
+    );
     if (isMinUnlockFilter(min) && isUnlockFilter(max)) {
       setDraft(min === minimum && max === maximum ? null : [min, max]);
       onChange(min, max);
@@ -276,18 +284,18 @@ function UnlockRangeSlider({
       case 'ArrowUp':
       case 'ArrowRight':
       case 'PageUp':
-        value = range[index] + 5;
+        value = range[index] + UNLOCK_STEP;
         break;
       case 'ArrowDown':
       case 'ArrowLeft':
       case 'PageDown':
-        value = range[index] - 5;
+        value = range[index] - UNLOCK_STEP;
         break;
       case 'Home':
-        value = index === 0 ? 0 : 5;
+        value = index === 0 ? 0 : UNLOCK_STEP;
         break;
       case 'End':
-        value = index === 0 ? 30 : 35;
+        value = index === 0 ? UNLOCK_MAX - UNLOCK_STEP : UNLOCK_MAX;
         break;
       default:
         return;
@@ -298,8 +306,8 @@ function UnlockRangeSlider({
     const next = [...range];
     next[index] =
       index === 0
-        ? Math.max(0, Math.min(value, 30, range[1]))
-        : Math.min(35, Math.max(value, 5, range[0]));
+        ? Math.max(0, Math.min(value, UNLOCK_MAX - UNLOCK_STEP, range[1]))
+        : Math.min(UNLOCK_MAX, Math.max(value, UNLOCK_STEP, range[0]));
     commitRange(next);
   }
 
@@ -309,7 +317,7 @@ function UnlockRangeSlider({
         className="p-crypto-dashboard__unlock-control"
         value={range}
         min={0}
-        max={35}
+        max={UNLOCK_MAX}
         step={0.1}
         track={false}
         marks={[...MIN_UNLOCK_FILTERS, DEFAULT_UNLOCK_FILTER].map((value) => ({
@@ -317,12 +325,12 @@ function UnlockRangeSlider({
           label: (
             <span
               className={`p-crypto-dashboard__unlock-mark-value${
-                range.some((endpoint) => Math.round(endpoint / 5) * 5 === value)
+                range.some((endpoint) => Math.round(endpoint / UNLOCK_STEP) * UNLOCK_STEP === value)
                   ? ' p-crypto-dashboard__unlock-mark-value--selected'
                   : ''
               }`}
             >
-              {value}%
+              {value}
             </span>
           )
         }))}
@@ -338,8 +346,8 @@ function UnlockRangeSlider({
         onChange={(_, value, activeThumb) => {
           if (Array.isArray(value)) {
             const next = [...value];
-            if (activeThumb === 0) next[0] = Math.min(next[0], 30);
-            if (activeThumb === 1) next[1] = Math.max(next[1], 5);
+            if (activeThumb === 0) next[0] = Math.min(next[0], UNLOCK_MAX - UNLOCK_STEP);
+            if (activeThumb === 1) next[1] = Math.max(next[1], UNLOCK_STEP);
             setDraft(next);
           }
         }}
@@ -587,7 +595,9 @@ export function HomePage() {
                 aria-label="Filter by unlocked range"
                 className="p-crypto-dashboard__quick-filter p-crypto-dashboard__unlock-filter"
               >
-                <Typography className="p-crypto-dashboard__quick-filter-label">Unlocked</Typography>
+                <Typography className="p-crypto-dashboard__quick-filter-label">
+                  % Unlocked
+                </Typography>
                 <Box className="p-crypto-dashboard__unlock-range">
                   <UnlockRangeSlider
                     minimum={minUnlockFilter}
@@ -611,7 +621,8 @@ export function HomePage() {
               <Stack
                 direction="row"
                 spacing={1.5}
-                sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+                useFlexGap
+                sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: { xs: 0.5, sm: 1.5 } }}
                 className="p-crypto-dashboard__list-status-meta"
               >
                 {tokens.length > 0 && (
@@ -696,7 +707,7 @@ export function HomePage() {
               <>
                 <TokenTableSortControl sort={tableSort} />
                 <MemoizedTokenTable
-                  ariaLabel="Binance Alpha BSC tokens listed in futures but not spot, with unlock of 35 percent or less"
+                  ariaLabel="Binance Alpha BSC tokens listed in futures but not spot"
                   rows={tableRows}
                   sort={tableSort}
                   onOpenMenu={openTokenMenu}
@@ -718,7 +729,7 @@ export function HomePage() {
               <Box className="p-crypto-dashboard__state">
                 <Typography variant="subtitle1">No matching tokens found</Typography>
                 <Typography color="text.secondary">
-                  No active BSC Alpha tokens currently meet the 35% unlock threshold.
+                  No active BSC Alpha tokens are currently available.
                 </Typography>
               </Box>
             )}
