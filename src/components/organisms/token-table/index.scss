@@ -127,6 +127,13 @@
       display: flex;
     }
 
+    @media (width <= 600px) {
+      &__sort-control {
+        width: auto;
+        flex: 1 1 auto;
+      }
+    }
+
     &__cards {
       display: flex;
       flex-direction: column;
