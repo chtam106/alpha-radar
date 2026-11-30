@@ -76,9 +76,11 @@ function getVisibleSymbols(): string[] {
 }
 
 async function waitForFiltering() {
-  await waitFor(() =>
-    expect(screen.queryByRole('dialog', { name: 'Filtering tokens' })).toBeNull()
-  );
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog', { name: 'Filtering tokens', hidden: true })).toBeNull();
+    // MUI clears the modal's aria-hidden on the page a moment after the dialog unmounts.
+    expect(document.querySelector('body > [aria-hidden="true"]')).toBeNull();
+  });
 }
 
 describe('Home page', () => {
@@ -332,7 +334,7 @@ describe('Home page', () => {
     fireEvent.change(minUnlock, { target: { value: '100' } });
     await waitForFiltering();
     expect(minUnlock).toHaveValue('90');
-  });
+  }, 15_000);
 
   it('moves unlock limits in 10% steps with the keyboard', async () => {
     fetchBscAlphaTokensMock.mockResolvedValue(tokens);
