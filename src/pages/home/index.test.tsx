@@ -243,6 +243,27 @@ describe('Home page', () => {
     expect(getVisibleSymbols()).toEqual(['ALPHAUSDT']);
   });
 
+  it('filters tokens with a 100B total supply', async () => {
+    fetchBscAlphaTokensMock.mockResolvedValue([
+      ...tokens,
+      {
+        ...tokens[0],
+        tokenId: 'gamma',
+        symbol: 'GAMMA',
+        futuresSymbol: 'GAMMAUSDT',
+        totalSupply: 100_000_000_000
+      }
+    ]);
+    renderHome();
+
+    await screen.findByRole('table');
+    const supplyGroup = screen.getByRole('group', { name: 'Filter by total supply' });
+    fireEvent.click(within(supplyGroup).getByRole('button', { name: '100B' }));
+    await waitForFiltering();
+    expect(getVisibleSymbols()).toEqual(['GAMMAUSDT']);
+    expect(screen.getByText('1 of 3 coins match')).toBeInTheDocument();
+  });
+
   it('filters by minimum unlock and combines it with the maximum unlock', async () => {
     fetchBscAlphaTokensMock.mockResolvedValue([
       {
