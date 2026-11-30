@@ -96,7 +96,7 @@ export function TokenTableSortControl({ sort }: TokenTableSortControlProps) {
 
   return (
     <Box className="m-token-table__sort-controls">
-      <FormControl size="small" className="m-token-table__sort-control">
+      <FormControl className="m-token-table__sort-control">
         <InputLabel id={sortLabelId}>Sort by</InputLabel>
         <Select
           labelId={sortLabelId}
@@ -115,7 +115,6 @@ export function TokenTableSortControl({ sort }: TokenTableSortControlProps) {
         </Select>
       </FormControl>
       <IconButton
-        size="small"
         aria-label={`Change sort direction (currently ${sort.direction === 'asc' ? 'ascending' : 'descending'})`}
         onClick={() => sort.onChange(sort.field)}
       >
