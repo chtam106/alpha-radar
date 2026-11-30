@@ -638,7 +638,11 @@ export function HomePage() {
         >
           Reset filters
         </Button>
-        <Button variant="contained" onClick={closeFilters}>
+        <Button
+          variant="outlined"
+          onClick={closeFilters}
+          className="p-crypto-dashboard__filters-done"
+        >
           Done
         </Button>
       </Box>

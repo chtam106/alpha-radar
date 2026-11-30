@@ -25,6 +25,10 @@
   &__filters-toggle {
     width: 128px;
     flex: 0 0 auto;
+  }
+
+  &__filters-toggle,
+  &__filters-done {
     border-color: var(--app-accent-border);
     color: var(--app-accent);
     text-transform: none;
