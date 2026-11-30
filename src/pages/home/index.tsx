@@ -395,6 +395,12 @@ export function HomePage() {
   const { totalSupplyFilters, minUnlockFilter, maxUnlockFilter } = filterPreference;
   const [searchQuery, setSearchQuery] = useState('');
   const [filtersAnchor, setFiltersAnchor] = useState<HTMLElement | null>(null);
+  // Choices made in the Filters panel; applied only when the user presses Apply.
+  const [filterDraft, setFilterDraft] = useState<FilterPreference>(filterPreference);
+  const filterDraftActive =
+    filterDraft.totalSupplyFilters.length > 0 ||
+    filterDraft.minUnlockFilter !== DEFAULT_MIN_UNLOCK_FILTER ||
+    filterDraft.maxUnlockFilter !== DEFAULT_UNLOCK_FILTER;
   const theme = useTheme();
   const isSmallScreen = useMediaQuery(theme.breakpoints.down('sm'));
   const normalizedSearch = useDeferredValue(searchQuery.trim().toLowerCase());
@@ -519,8 +525,23 @@ export function HomePage() {
     startFilterTransition(update);
   }
 
-  function resetFilters() {
-    applyFilter(() => setFilterPreference({ ...DEFAULT_FILTER_PREFERENCE }));
+  function applyFilterDraft() {
+    const draft = filterDraft;
+    setFiltersAnchor(null);
+    const changed =
+      draft.minUnlockFilter !== minUnlockFilter ||
+      draft.maxUnlockFilter !== maxUnlockFilter ||
+      draft.totalSupplyFilters.length !== totalSupplyFilters.length ||
+      draft.totalSupplyFilters.some((supply) => !totalSupplyFilters.includes(supply));
+    if (changed) {
+      applyFilter(() =>
+        setFilterPreference({ ...draft, totalSupplyFilters: [...draft.totalSupplyFilters] })
+      );
+    }
+  }
+
+  function resetFilterDraft() {
+    setFilterDraft({ ...DEFAULT_FILTER_PREFERENCE });
   }
 
   const openTokenMenu = useCallback(
@@ -598,13 +619,16 @@ export function HomePage() {
       id="p-crypto-dashboard-filters"
       className="p-crypto-dashboard__filters"
     >
+      <IconButton
+        aria-label="Close filters"
+        onClick={closeFilters}
+        sx={{ position: 'absolute', top: -8, right: -8 }}
+      >
+        <CloseRoundedIcon />
+      </IconButton>
       <TotalSupplyFilter
-        value={totalSupplyFilters}
-        onChange={(value) => {
-          applyFilter(() => {
-            setFilterPreference((current) => ({ ...current, totalSupplyFilters: value }));
-          });
-        }}
+        value={filterDraft.totalSupplyFilters}
+        onChange={(value) => setFilterDraft((draft) => ({ ...draft, totalSupplyFilters: value }))}
       />
       <Box
         role="group"
@@ -614,36 +638,28 @@ export function HomePage() {
         <Typography className="p-crypto-dashboard__quick-filter-label">% Unlocked</Typography>
         <Box className="p-crypto-dashboard__unlock-range">
           <UnlockRangeSlider
-            minimum={minUnlockFilter}
-            maximum={maxUnlockFilter}
-            onChange={(minimum, maximum) => {
-              if (minimum !== minUnlockFilter || maximum !== maxUnlockFilter) {
-                applyFilter(() => {
-                  setFilterPreference((current) => ({
-                    ...current,
-                    minUnlockFilter: minimum,
-                    maxUnlockFilter: maximum
-                  }));
-                });
-              }
-            }}
+            minimum={filterDraft.minUnlockFilter}
+            maximum={filterDraft.maxUnlockFilter}
+            onChange={(minimum, maximum) =>
+              setFilterDraft((draft) => ({
+                ...draft,
+                minUnlockFilter: minimum,
+                maxUnlockFilter: maximum
+              }))
+            }
           />
         </Box>
       </Box>
       <Box className="p-crypto-dashboard__filters-actions">
         <Button
           startIcon={<FilterAltOffRoundedIcon />}
-          onClick={resetFilters}
-          disabled={activeFilterCount === 0}
+          onClick={resetFilterDraft}
+          disabled={!filterDraftActive}
         >
           Reset filters
         </Button>
-        <Button
-          variant="outlined"
-          onClick={closeFilters}
-          className="p-crypto-dashboard__filters-done"
-        >
-          Done
+        <Button onClick={applyFilterDraft} className="p-crypto-dashboard__filters-done">
+          Apply
         </Button>
       </Box>
     </Box>
@@ -719,7 +735,10 @@ export function HomePage() {
                   aria-expanded={filtersOpen}
                   onClick={(event) => {
                     const button = event.currentTarget;
-                    setFiltersAnchor((current) => (current ? null : button));
+                    if (!filtersOpen) {
+                      setFilterDraft({ ...filterPreference });
+                    }
+                    setFiltersAnchor(filtersOpen ? null : button);
                   }}
                   className="p-crypto-dashboard__filters-toggle"
                 >

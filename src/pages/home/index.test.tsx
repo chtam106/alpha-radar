@@ -89,6 +89,11 @@ function openFilters() {
   }
 }
 
+async function applyFilters() {
+  fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  await waitForFiltering();
+}
+
 describe('Home page', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -100,14 +105,15 @@ describe('Home page', () => {
     renderHome();
     await screen.findByRole('table');
     openFilters();
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Filter by total supply' })).getByRole('button', {
+        name: '1B'
+      })
+    );
 
     vi.useFakeTimers();
     try {
-      fireEvent.click(
-        within(screen.getByRole('group', { name: 'Filter by total supply' })).getByRole('button', {
-          name: '1B'
-        })
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
       expect(screen.getByRole('dialog', { name: 'Filtering tokens' })).toBeVisible();
       act(() => vi.advanceTimersByTime(599));
       expect(screen.getByRole('dialog', { name: 'Filtering tokens' })).toBeVisible();
@@ -117,10 +123,9 @@ describe('Home page', () => {
     } finally {
       vi.useRealTimers();
     }
-    // First full Home render in this file; slow under coverage on cold start.
-  }, 15_000);
+  });
 
-  it('updates supply selections immediately while results are pending', async () => {
+  it('holds supply choices until Apply and shows the loading dialog while results render', async () => {
     fetchBscAlphaTokensMock.mockResolvedValue(tokens);
     render(
       <MemoryRouter>
@@ -132,17 +137,22 @@ describe('Home page', () => {
     await screen.findByRole('table');
     openFilters();
 
+    const oneB = within(screen.getByRole('group', { name: 'Filter by total supply' })).getByRole(
+      'button',
+      { name: '1B' }
+    );
+    fireEvent.click(oneB);
+    expect(oneB).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('dialog', { name: 'Filtering tokens' })).not.toBeInTheDocument();
+    expect(getVisibleSymbols()).toEqual(['ALPHAUSDT', 'BETAUSDT']);
+
     let resolveRender = () => {};
     tableRenderGate.promise = new Promise<void>((resolve) => {
       resolveRender = resolve;
     });
     vi.useFakeTimers();
     try {
-      const supplyGroup = screen.getByRole('group', { name: 'Filter by total supply' });
-      const oneB = within(supplyGroup).getByRole('button', { name: '1B' });
-
-      fireEvent.click(oneB);
-      expect(oneB).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
       const dialog = screen.getByRole('dialog', { name: 'Filtering tokens' });
       expect(within(dialog).getByRole('progressbar', { name: 'Filtering tokens' })).toBeVisible();
       expect(dialog.textContent).toBe('');
@@ -165,7 +175,7 @@ describe('Home page', () => {
     }
   });
 
-  it('shows the loading dialog while changing or resetting the unlock filter', async () => {
+  it('applies unlock changes and a reset only when Apply is pressed', async () => {
     fetchBscAlphaTokensMock.mockResolvedValue(tokens);
     render(
       <MemoryRouter>
@@ -175,7 +185,6 @@ describe('Home page', () => {
       </MemoryRouter>
     );
     await screen.findByRole('table');
-    openFilters();
 
     let resolveRender = () => {};
     function holdTable() {
@@ -185,22 +194,33 @@ describe('Home page', () => {
     }
 
     try {
-      holdTable();
+      openFilters();
       fireEvent.keyDown(screen.getByRole('slider', { name: 'Minimum unlock' }), {
         key: 'ArrowRight'
       });
-      expect(screen.getByRole('dialog', { name: 'Filtering tokens' })).toBeVisible();
-      tableRenderGate.promise = null;
-      await act(async () => resolveRender());
-      await waitForFiltering();
       expect(screen.getByRole('slider', { name: 'Minimum unlock' })).toHaveValue('10');
+      expect(screen.queryByRole('dialog', { name: 'Filtering tokens' })).not.toBeInTheDocument();
 
       holdTable();
-      fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
       expect(screen.getByRole('dialog', { name: 'Filtering tokens' })).toBeVisible();
       tableRenderGate.promise = null;
       await act(async () => resolveRender());
       await waitForFiltering();
+      openFilters();
+      expect(screen.getByRole('slider', { name: 'Minimum unlock' })).toHaveValue('10');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+      expect(screen.getByRole('slider', { name: 'Minimum unlock' })).toHaveValue('0');
+      expect(screen.queryByRole('dialog', { name: 'Filtering tokens' })).not.toBeInTheDocument();
+
+      holdTable();
+      fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+      expect(screen.getByRole('dialog', { name: 'Filtering tokens' })).toBeVisible();
+      tableRenderGate.promise = null;
+      await act(async () => resolveRender());
+      await waitForFiltering();
+      openFilters();
       expect(screen.getByRole('slider', { name: 'Minimum unlock' })).toHaveValue('0');
     } finally {
       tableRenderGate.promise = null;
@@ -215,7 +235,6 @@ describe('Home page', () => {
     await screen.findByRole('table', {
       name: /listed in futures but not spot/i
     });
-    openFilters();
     expect(
       screen.getByRole('heading', { level: 1, name: 'Binance Alpha Futures Radar' })
     ).toBeVisible();
@@ -231,26 +250,29 @@ describe('Home page', () => {
       .getByText('2 coins match')
       .closest('.p-crypto-dashboard__list-status');
     expect(listStatus).toContainElement(screen.getByText(/Updated/));
-    expect(listStatus).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Refresh' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'MC' }));
     expect(getVisibleSymbols()).toEqual(['BETAUSDT', 'ALPHAUSDT']);
     expect(window.localStorage.getItem('crypto-dashboard:sort-preference')).toBe('marketCap:desc');
 
-    const supplyGroup = screen.getByRole('group', { name: 'Filter by total supply' });
-    fireEvent.click(within(supplyGroup).getByRole('button', { name: '1B' }));
-    await waitForFiltering();
+    const supplyGroup = () => within(screen.getByRole('group', { name: 'Filter by total supply' }));
+    openFilters();
+    fireEvent.click(supplyGroup().getByRole('button', { name: '1B' }));
+    await applyFilters();
     expect(getVisibleSymbols()).toEqual(['ALPHAUSDT']);
     expect(screen.getByText('1 of 2 coins match')).toBeInTheDocument();
 
+    openFilters();
     fireEvent.change(screen.getByRole('slider', { name: 'Maximum unlock' }), {
       target: { value: '20' }
     });
-    await waitForFiltering();
+    await applyFilters();
     expect(getVisibleSymbols()).toEqual(['ALPHAUSDT']);
-    fireEvent.click(within(supplyGroup).getByRole('button', { name: 'All' }));
-    await waitForFiltering();
+
+    openFilters();
+    fireEvent.click(supplyGroup().getByRole('button', { name: 'All' }));
+    await applyFilters();
     expect(getVisibleSymbols()).toEqual(['ALPHAUSDT']);
   });
 
@@ -271,7 +293,7 @@ describe('Home page', () => {
     openFilters();
     const supplyGroup = screen.getByRole('group', { name: 'Filter by total supply' });
     fireEvent.click(within(supplyGroup).getByRole('button', { name: '100B' }));
-    await waitForFiltering();
+    await applyFilters();
     expect(getVisibleSymbols()).toEqual(['GAMMAUSDT']);
     expect(screen.getByText('1 of 3 coins match')).toBeInTheDocument();
   });
@@ -298,7 +320,7 @@ describe('Home page', () => {
     await waitFor(() => expect(getVisibleSymbols()).toEqual(['ALPHAUSDT', 'BETAUSDT']));
   });
 
-  it('counts active filters and keeps the search when filters are reset', async () => {
+  it('counts applied filters and keeps the search when filters are reset', async () => {
     fetchBscAlphaTokensMock.mockResolvedValue(tokens);
     renderHome();
 
@@ -317,45 +339,62 @@ describe('Home page', () => {
         name: '10B'
       })
     );
-    await waitForFiltering();
     fireEvent.change(screen.getByRole('slider', { name: 'Maximum unlock' }), {
       target: { value: '90' }
     });
-    await waitForFiltering();
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
+    await applyFilters();
     expect(screen.getByRole('button', { name: 'Filters, 2 active' })).toBeInTheDocument();
 
+    openFilters();
     fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
-    await waitForFiltering();
-    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reset filters' })).toBeDisabled();
+    await applyFilters();
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
     expect(search).toHaveValue('beta');
     expect(getVisibleSymbols()).toEqual(['BETAUSDT']);
   });
 
-  it('opens the filters panel and closes it with Done or Escape', async () => {
+  it('discards unapplied choices when the panel is closed or dismissed with Escape', async () => {
     fetchBscAlphaTokensMock.mockResolvedValue(tokens);
     renderHome();
 
     await screen.findByRole('table');
     expect(screen.queryByRole('dialog', { name: 'Filters' })).not.toBeInTheDocument();
+    const supplyGroup = () => within(screen.getByRole('group', { name: 'Filter by total supply' }));
 
     openFilters();
     expect(screen.getByRole('button', { name: 'Filters' })).toHaveAttribute(
       'aria-expanded',
       'true'
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(supplyGroup().getByRole('button', { name: '1B' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close filters' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Filters' })).not.toBeInTheDocument()
     );
+    expect(screen.queryByRole('dialog', { name: 'Filtering tokens' })).not.toBeInTheDocument();
+    expect(getVisibleSymbols()).toEqual(['ALPHAUSDT', 'BETAUSDT']);
 
     openFilters();
+    expect(supplyGroup().getByRole('button', { name: 'All' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    fireEvent.click(supplyGroup().getByRole('button', { name: '10B' }));
     fireEvent.keyDown(screen.getByRole('group', { name: 'Filter by total supply' }), {
       key: 'Escape'
     });
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Filters' })).not.toBeInTheDocument()
     );
+
+    openFilters();
+    expect(supplyGroup().getByRole('button', { name: 'All' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(getVisibleSymbols()).toEqual(['ALPHAUSDT', 'BETAUSDT']);
   });
 
   it('filters by minimum unlock and combines it with the maximum unlock', async () => {
@@ -404,23 +443,28 @@ describe('Home page', () => {
     renderHome();
 
     await screen.findByRole('table');
-    openFilters();
     expect(getVisibleSymbols()).toHaveLength(5);
 
-    const minUnlock = screen.getByRole('slider', { name: 'Minimum unlock' });
-    expect(minUnlock).toHaveValue('0');
-    fireEvent.change(minUnlock, { target: { value: '20' } });
-    await waitForFiltering();
+    openFilters();
+    expect(screen.getByRole('slider', { name: 'Minimum unlock' })).toHaveValue('0');
+    fireEvent.change(screen.getByRole('slider', { name: 'Minimum unlock' }), {
+      target: { value: '20' }
+    });
+    await applyFilters();
     expect(getVisibleSymbols()).toEqual(['MINUSDT', 'THIRTYUSDT', 'MAXUSDT']);
     expect(screen.getByText('3 of 5 coins match')).toBeInTheDocument();
 
-    const maxUnlock = screen.getByRole('slider', { name: 'Maximum unlock' });
-    expect(maxUnlock).toHaveValue('100');
-    fireEvent.change(maxUnlock, { target: { value: '20' } });
-    await waitForFiltering();
+    openFilters();
+    expect(screen.getByRole('slider', { name: 'Maximum unlock' })).toHaveValue('100');
+    fireEvent.change(screen.getByRole('slider', { name: 'Maximum unlock' }), {
+      target: { value: '20' }
+    });
+    await applyFilters();
     expect(getVisibleSymbols()).toEqual(['MINUSDT']);
-    expect(minUnlock).toHaveValue('20');
-    expect(maxUnlock).toHaveValue('20');
+
+    openFilters();
+    expect(screen.getByRole('slider', { name: 'Minimum unlock' })).toHaveValue('20');
+    expect(screen.getByRole('slider', { name: 'Maximum unlock' })).toHaveValue('20');
   });
 
   it('keeps slider bounds valid and allows an equal minimum and maximum', async () => {
@@ -429,29 +473,25 @@ describe('Home page', () => {
 
     await screen.findByRole('table');
     openFilters();
-    const minUnlock = screen.getByRole('slider', { name: 'Minimum unlock' });
-    const maxUnlock = screen.getByRole('slider', { name: 'Maximum unlock' });
+    let minUnlock = screen.getByRole('slider', { name: 'Minimum unlock' });
+    let maxUnlock = screen.getByRole('slider', { name: 'Maximum unlock' });
     fireEvent.change(maxUnlock, { target: { value: '20' } });
-    await waitForFiltering();
-    expect(getVisibleSymbols()).toEqual(['ALPHAUSDT']);
-
     fireEvent.change(minUnlock, { target: { value: '30' } });
-    await waitForFiltering();
     expect(minUnlock).toHaveValue('20');
     expect(maxUnlock).toHaveValue('20');
+    await applyFilters();
     expect(getVisibleSymbols()).toEqual(['ALPHAUSDT']);
 
+    openFilters();
+    minUnlock = screen.getByRole('slider', { name: 'Minimum unlock' });
+    maxUnlock = screen.getByRole('slider', { name: 'Maximum unlock' });
     fireEvent.change(minUnlock, { target: { value: '0' } });
-    await waitForFiltering();
     fireEvent.change(maxUnlock, { target: { value: '0' } });
-    await waitForFiltering();
     expect(maxUnlock).toHaveValue('10');
     fireEvent.change(maxUnlock, { target: { value: '100' } });
-    await waitForFiltering();
     fireEvent.change(minUnlock, { target: { value: '100' } });
-    await waitForFiltering();
     expect(minUnlock).toHaveValue('90');
-  }, 15_000);
+  });
 
   it('moves unlock limits in 10% steps with the keyboard', async () => {
     fetchBscAlphaTokensMock.mockResolvedValue(tokens);
@@ -462,11 +502,10 @@ describe('Home page', () => {
     const minUnlock = screen.getByRole('slider', { name: 'Minimum unlock' });
     const maxUnlock = screen.getByRole('slider', { name: 'Maximum unlock' });
     fireEvent.keyDown(minUnlock, { key: 'ArrowRight' });
-    await waitForFiltering();
     fireEvent.keyDown(maxUnlock, { key: 'ArrowLeft' });
-    await waitForFiltering();
     expect(minUnlock).toHaveValue('10');
     expect(maxUnlock).toHaveValue('90');
+    await applyFilters();
     expect(getVisibleSymbols()).toEqual(['ALPHAUSDT', 'BETAUSDT']);
   });
 
@@ -502,15 +541,13 @@ describe('Home page', () => {
         name: '1B'
       })
     );
-    await waitForFiltering();
     fireEvent.change(screen.getByRole('slider', { name: 'Minimum unlock' }), {
       target: { value: '20' }
     });
-    await waitForFiltering();
     fireEvent.change(screen.getByRole('slider', { name: 'Maximum unlock' }), {
       target: { value: '30' }
     });
-    await waitForFiltering();
+    await applyFilters();
 
     const savedPreference = {
       totalSupplyFilters: [1_000_000_000],
@@ -526,9 +563,9 @@ describe('Home page', () => {
     unmount();
     renderHome();
     await screen.findByRole('table');
-    openFilters();
-
     expect(getVisibleSymbols()).toEqual(['ALPHAUSDT']);
+
+    openFilters();
     expect(
       within(screen.getByRole('group', { name: 'Filter by total supply' })).getByRole('button', {
         name: '1B'
@@ -549,15 +586,17 @@ describe('Home page', () => {
         name: '1B'
       })
     );
-    await waitForFiltering();
     fireEvent.change(screen.getByRole('slider', { name: 'Minimum unlock' }), {
       target: { value: '20' }
     });
-    await waitForFiltering();
-    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
-    await waitForFiltering();
+    await applyFilters();
 
+    openFilters();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    await applyFilters();
     expect(getVisibleSymbols()).toEqual(['ALPHAUSDT', 'BETAUSDT']);
+
+    openFilters();
     expect(
       within(screen.getByRole('group', { name: 'Filter by total supply' })).getByRole('button', {
         name: 'All'

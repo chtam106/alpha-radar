@@ -11,6 +11,8 @@ export default mergeConfig(
       clearMocks: true,
       restoreMocks: true,
       unstubGlobals: true,
+      // Full-page renders (MUI + several 600 ms filter steps) exceed the 5 s default under coverage.
+      testTimeout: 15_000,
       coverage: {
         provider: 'v8',
         include: ['src/**/*.ts', 'src/**/*.tsx', 'workers/cmc-proxy/src/**/*.ts'],
