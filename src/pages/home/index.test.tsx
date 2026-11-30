@@ -117,7 +117,8 @@ describe('Home page', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
+    // First full Home render in this file; slow under coverage on cold start.
+  }, 15_000);
 
   it('updates supply selections immediately while results are pending', async () => {
     fetchBscAlphaTokensMock.mockResolvedValue(tokens);

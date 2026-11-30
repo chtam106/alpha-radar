@@ -23,16 +23,23 @@ export const appTheme = createTheme({
     subtitle2: { fontSize: '1rem' }
   },
   components: {
+    MuiButtonBase: {
+      styleOverrides: {
+        // Same 1px keyboard focus ring as links (see :focus-visible in app.scss).
+        root: {
+          '&.Mui-focusVisible': {
+            outline: `1px solid ${primaryColor}`,
+            outlineOffset: 2
+          }
+        }
+      }
+    },
     MuiButton: {
       styleOverrides: {
         root: {
           fontSize: '1rem',
           '&.MuiButton-containedPrimary:hover, &.MuiButton-containedPrimary.Mui-focusVisible': {
             backgroundColor: primaryColor
-          },
-          '&.MuiButton-containedPrimary.Mui-focusVisible': {
-            outline: `2px solid ${primaryColor}`,
-            outlineOffset: 2
           }
         }
       }
@@ -43,14 +50,17 @@ export const appTheme = createTheme({
           '&.MuiChip-clickable.MuiChip-colorPrimary:hover, &.MuiChip-clickable.MuiChip-colorPrimary.Mui-focusVisible':
             {
               backgroundColor: primaryColor
-            },
-          '&.MuiChip-clickable.MuiChip-colorPrimary.Mui-focusVisible': {
-            outline: `2px solid ${primaryColor}`,
-            outlineOffset: 2
-          }
+            }
         },
         sizeSmall: { height: 32 },
         label: { fontSize: '1rem' }
+      }
+    },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: {
+          '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderWidth: 1 }
+        }
       }
     },
     MuiTableCell: {
