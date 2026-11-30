@@ -52,7 +52,8 @@ const FILTER_LOADING_MINIMUM_MS = 600;
 const DEFAULT_SORT_PREFERENCE: SortPreference = { field: 'marketCap', direction: 'asc' };
 const TOTAL_SUPPLY_FILTERS = [
   { label: '1B', value: 1_000_000_000 },
-  { label: '10B', value: 10_000_000_000 }
+  { label: '10B', value: 10_000_000_000 },
+  { label: '100B', value: 100_000_000_000 }
 ] as const;
 type TotalSupplyFilter = (typeof TOTAL_SUPPLY_FILTERS)[number]['value'];
 const UNLOCK_STEP = 10;
