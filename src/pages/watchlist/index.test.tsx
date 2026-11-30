@@ -83,21 +83,6 @@ describe('Watchlist page', () => {
     expect(screen.queryByText('Not currently in the Alpha Radar')).not.toBeInTheDocument();
   });
 
-  it('refreshes current data without removing a saved pair', async () => {
-    window.localStorage.setItem('crypto-dashboard:watchlist', '["ALPHAUSDT"]');
-    fetchBscAlphaTokensMock.mockResolvedValueOnce([alphaToken]).mockResolvedValueOnce([]);
-    renderWatchlist();
-
-    const table = await screen.findByRole('table', { name: 'Saved futures watchlist' });
-    expect(within(table).getByText('ALPHA')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    await waitFor(() => expect(fetchBscAlphaTokensMock).toHaveBeenCalledTimes(2));
-    expect(
-      within(screen.getByRole('table', { name: 'Saved futures watchlist' })).getByText('ALPHA')
-    ).toBeInTheDocument();
-    expect(window.localStorage.getItem('crypto-dashboard:watchlist')).toBe('["ALPHAUSDT"]');
-  });
-
   it('confirms before removing all watchlist coins', async () => {
     window.localStorage.setItem('crypto-dashboard:watchlist', '["ALPHAUSDT"]');
     fetchBscAlphaTokensMock.mockResolvedValue([alphaToken]);

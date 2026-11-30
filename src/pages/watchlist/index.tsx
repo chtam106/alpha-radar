@@ -1,5 +1,4 @@
 import DeleteSweepRoundedIcon from '@mui/icons-material/DeleteSweepRounded';
-import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import {
   Alert,
   Box,
@@ -46,7 +45,6 @@ export function WatchlistPage() {
   const [tokens, setTokens] = useState<BscAlphaToken[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   useEffect(() => {
@@ -73,7 +71,7 @@ export function WatchlistPage() {
 
     void loadTokens();
     return () => controller.abort();
-  }, [refreshKey]);
+  }, []);
 
   const tokensBySymbol = useMemo(
     () => new Map(tokens.map((token) => [token.futuresSymbol.toUpperCase(), token])),
@@ -175,15 +173,6 @@ export function WatchlistPage() {
                   className="p-watchlist-page__clear-all"
                 >
                   Remove all
-                </Button>
-                <Button
-                  variant="outlined"
-                  startIcon={<RefreshRoundedIcon />}
-                  onClick={() => setRefreshKey((key) => key + 1)}
-                  disabled={loading}
-                  className="p-watchlist-page__refresh"
-                >
-                  Refresh
                 </Button>
               </Box>
             )}
