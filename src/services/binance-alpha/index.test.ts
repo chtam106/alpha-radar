@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+﻿import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchBscAlphaTokenMetrics, fetchBscAlphaTokens } from './index';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -108,7 +108,11 @@ describe('Binance Alpha token service', () => {
     const controller = new AbortController();
     const tokens = await fetchBscAlphaTokens(controller.signal);
 
-    expect(tokens.map(({ futuresSymbol }) => futuresSymbol)).toEqual(['ALPHAUSDT', 'EDGEUSDT']);
+    expect(tokens.map(({ futuresSymbol }) => futuresSymbol)).toEqual([
+      'ALPHAUSDT',
+      'HIGHUSDT',
+      'EDGEUSDT'
+    ]);
     expect(tokens[0]).toMatchObject({
       tokenId: 'alpha',
       liquidity: 1234567.89,
@@ -119,7 +123,7 @@ describe('Binance Alpha token service', () => {
       marketCap: 800,
       fdv: 4000
     });
-    expect(tokens[1]).toMatchObject({
+    expect(tokens[2]).toMatchObject({
       tokenId: 'edge',
       liquidity: null,
       totalSupply: 1000,
