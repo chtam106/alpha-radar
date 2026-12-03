@@ -102,7 +102,9 @@ export function TokenTableSortControl({ sort }: TokenTableSortControlProps) {
           labelId={sortLabelId}
           value={sort.field}
           label="Sort by"
+          className="m-token-table__sort-field"
           inputProps={{ 'aria-label': 'Sort tokens by' }}
+          SelectDisplayProps={{ className: 'm-token-table__sort-value' }}
           onChange={(event) => {
             if (isTokenTableSortField(event.target.value)) {
               sort.onChange(event.target.value);

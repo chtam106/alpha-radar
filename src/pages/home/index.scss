@@ -85,8 +85,18 @@
     flex: 0 0 auto;
   }
 
+  // 44px, like the search box and the Sort by select.
   &__filters-toggle {
-    height: 56px;
+    height: 44px;
+  }
+
+  &__search &__search-field {
+    height: 44px;
+  }
+
+  &__search &__search-input {
+    padding-top: 0;
+    padding-bottom: 0;
   }
 
   &__filters-popper {
