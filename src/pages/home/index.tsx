@@ -336,7 +336,7 @@ function UnlockRangeSlider({
         value={range}
         min={0}
         max={UNLOCK_MAX}
-        step={0.1}
+        step={UNLOCK_STEP}
         track={false}
         marks={[...MIN_UNLOCK_FILTERS, DEFAULT_UNLOCK_FILTER].map((value) => ({
           value,
