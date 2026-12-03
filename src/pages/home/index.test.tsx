@@ -198,7 +198,7 @@ describe('Home page', () => {
       fireEvent.keyDown(screen.getByRole('slider', { name: 'Minimum unlock' }), {
         key: 'ArrowRight'
       });
-      expect(screen.getByRole('slider', { name: 'Minimum unlock' })).toHaveValue('10');
+      expect(screen.getByRole('slider', { name: 'Minimum unlock' })).toHaveValue('5');
       expect(screen.queryByRole('dialog', { name: 'Filtering tokens' })).not.toBeInTheDocument();
 
       holdTable();
@@ -208,7 +208,7 @@ describe('Home page', () => {
       await act(async () => resolveRender());
       await waitForFiltering();
       openFilters();
-      expect(screen.getByRole('slider', { name: 'Minimum unlock' })).toHaveValue('10');
+      expect(screen.getByRole('slider', { name: 'Minimum unlock' })).toHaveValue('5');
 
       fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
       expect(screen.getByRole('slider', { name: 'Minimum unlock' })).toHaveValue('0');
@@ -487,13 +487,13 @@ describe('Home page', () => {
     maxUnlock = screen.getByRole('slider', { name: 'Maximum unlock' });
     fireEvent.change(minUnlock, { target: { value: '0' } });
     fireEvent.change(maxUnlock, { target: { value: '0' } });
-    expect(maxUnlock).toHaveValue('10');
+    expect(maxUnlock).toHaveValue('5');
     fireEvent.change(maxUnlock, { target: { value: '100' } });
     fireEvent.change(minUnlock, { target: { value: '100' } });
-    expect(minUnlock).toHaveValue('90');
+    expect(minUnlock).toHaveValue('95');
   });
 
-  it('moves unlock limits in 10% steps with the keyboard', async () => {
+  it('moves unlock limits in 5% steps with the keyboard', async () => {
     fetchBscAlphaTokensMock.mockResolvedValue(tokens);
     renderHome();
 
@@ -503,13 +503,13 @@ describe('Home page', () => {
     const maxUnlock = screen.getByRole('slider', { name: 'Maximum unlock' });
     fireEvent.keyDown(minUnlock, { key: 'ArrowRight' });
     fireEvent.keyDown(maxUnlock, { key: 'ArrowLeft' });
-    expect(minUnlock).toHaveValue('10');
-    expect(maxUnlock).toHaveValue('90');
+    expect(minUnlock).toHaveValue('5');
+    expect(maxUnlock).toHaveValue('95');
     await applyFilters();
     expect(getVisibleSymbols()).toEqual(['ALPHAUSDT', 'BETAUSDT']);
   });
 
-  it('highlights the selected unlock endpoints as they change', async () => {
+  it('shows only the selected unlock endpoint values as they change', async () => {
     fetchBscAlphaTokensMock.mockResolvedValue(tokens);
     renderHome();
 
@@ -519,15 +519,15 @@ describe('Home page', () => {
     const selectedClass = 'p-crypto-dashboard__unlock-mark-value--selected';
     expect(unlockGroup.getByText('0')).toHaveClass(selectedClass);
     expect(unlockGroup.getByText('100')).toHaveClass(selectedClass);
-    expect(unlockGroup.getByText('10')).not.toHaveClass(selectedClass);
-    expect(unlockGroup.getByText('20').parentElement).not.toHaveClass('MuiSlider-markLabelActive');
+    expect(unlockGroup.queryByText('5')).not.toBeInTheDocument();
+    expect(unlockGroup.queryByText('50')).not.toBeInTheDocument();
 
     fireEvent.keyDown(screen.getByRole('slider', { name: 'Minimum unlock' }), {
       key: 'ArrowRight'
     });
-    expect(unlockGroup.getByText('0')).not.toHaveClass(selectedClass);
-    expect(unlockGroup.getByText('10')).toHaveClass(selectedClass);
-    expect(unlockGroup.getByText('20').parentElement).not.toHaveClass('MuiSlider-markLabelActive');
+    expect(unlockGroup.queryByText('0')).not.toBeInTheDocument();
+    expect(unlockGroup.getByText('5')).toHaveClass(selectedClass);
+    expect(unlockGroup.getByText('100')).toHaveClass(selectedClass);
   });
 
   it('saves and restores total supply and unlock filters', async () => {
