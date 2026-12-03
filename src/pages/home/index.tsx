@@ -69,12 +69,16 @@ const TOTAL_SUPPLY_FILTERS = [
   { label: '100B', value: 100_000_000_000 }
 ] as const;
 type TotalSupplyFilter = (typeof TOTAL_SUPPLY_FILTERS)[number]['value'];
-const UNLOCK_STEP = 10;
+const UNLOCK_STEP = 5;
 const UNLOCK_MAX = 100;
-const MIN_UNLOCK_FILTERS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90] as const;
+const MIN_UNLOCK_FILTERS = [
+  0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95
+] as const;
 type MinUnlockFilter = (typeof MIN_UNLOCK_FILTERS)[number];
 const DEFAULT_MIN_UNLOCK_FILTER: MinUnlockFilter = 0;
-const UNLOCK_FILTERS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
+const UNLOCK_FILTERS = [
+  5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100
+] as const;
 type UnlockFilter = (typeof UNLOCK_FILTERS)[number];
 const DEFAULT_UNLOCK_FILTER: UnlockFilter = UNLOCK_MAX;
 type FilterPreference = {
@@ -336,17 +340,13 @@ function UnlockRangeSlider({
         track={false}
         marks={[...MIN_UNLOCK_FILTERS, DEFAULT_UNLOCK_FILTER].map((value) => ({
           value,
-          label: (
-            <span
-              className={`p-crypto-dashboard__unlock-mark-value${
-                range.some((endpoint) => Math.round(endpoint / UNLOCK_STEP) * UNLOCK_STEP === value)
-                  ? ' p-crypto-dashboard__unlock-mark-value--selected'
-                  : ''
-              }`}
-            >
+          label: range.some(
+            (endpoint) => Math.round(endpoint / UNLOCK_STEP) * UNLOCK_STEP === value
+          ) ? (
+            <span className="p-crypto-dashboard__unlock-mark-value p-crypto-dashboard__unlock-mark-value--selected">
               {value}
             </span>
-          )
+          ) : undefined
         }))}
         slotProps={{
           mark: { className: 'p-crypto-dashboard__unlock-tick' },
