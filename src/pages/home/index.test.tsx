@@ -493,6 +493,16 @@ describe('Home page', () => {
     expect(minUnlock).toHaveValue('95');
   });
 
+  it('declares a 5% step so dragging snaps the unlock handles', async () => {
+    fetchBscAlphaTokensMock.mockResolvedValue(tokens);
+    renderHome();
+
+    await screen.findByRole('table');
+    openFilters();
+    expect(screen.getByRole('slider', { name: 'Minimum unlock' })).toHaveAttribute('step', '5');
+    expect(screen.getByRole('slider', { name: 'Maximum unlock' })).toHaveAttribute('step', '5');
+  });
+
   it('moves unlock limits in 5% steps with the keyboard', async () => {
     fetchBscAlphaTokensMock.mockResolvedValue(tokens);
     renderHome();
