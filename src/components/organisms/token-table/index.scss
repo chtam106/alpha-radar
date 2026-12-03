@@ -29,6 +29,16 @@
     }
   }
 
+  // 44px tall, like the Home search box.
+  &__sort-control &__sort-field {
+    height: 44px;
+  }
+
+  &__sort-control &__sort-value {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+
   &__table {
     width: max-content;
     min-width: 1080px;

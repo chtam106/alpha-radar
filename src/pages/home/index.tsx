@@ -698,8 +698,13 @@ export function HomePage() {
                 fullWidth
                 className="p-crypto-dashboard__search"
                 slotProps={{
-                  htmlInput: { 'aria-label': 'Search by symbol or name', role: 'searchbox' },
+                  htmlInput: {
+                    'aria-label': 'Search by symbol or name',
+                    role: 'searchbox',
+                    className: 'p-crypto-dashboard__search-input'
+                  },
                   input: {
+                    className: 'p-crypto-dashboard__search-field',
                     startAdornment: (
                       <InputAdornment position="start">
                         <SearchRoundedIcon />
