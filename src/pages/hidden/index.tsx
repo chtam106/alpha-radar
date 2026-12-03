@@ -1,4 +1,3 @@
-import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import VisibilityRoundedIcon from '@mui/icons-material/VisibilityRounded';
 import {
   Alert,
@@ -46,7 +45,6 @@ export function HiddenCoinsPage() {
   const [tokens, setTokens] = useState<BscAlphaToken[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   useEffect(() => {
@@ -73,7 +71,7 @@ export function HiddenCoinsPage() {
 
     void loadTokens();
     return () => controller.abort();
-  }, [refreshKey]);
+  }, []);
 
   const tokensBySymbol = useMemo(
     () => new Map(tokens.map((token) => [token.futuresSymbol.toUpperCase(), token])),
@@ -180,15 +178,6 @@ export function HiddenCoinsPage() {
                   className="p-hidden-coins__clear-all"
                 >
                   Unhide all
-                </Button>
-                <Button
-                  variant="outlined"
-                  startIcon={<RefreshRoundedIcon />}
-                  onClick={() => setRefreshKey((key) => key + 1)}
-                  disabled={loading}
-                  className="p-hidden-coins__refresh"
-                >
-                  Refresh
                 </Button>
               </Box>
             )}

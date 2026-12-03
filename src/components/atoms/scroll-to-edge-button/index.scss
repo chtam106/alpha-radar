@@ -1,6 +1,8 @@
 .a-scroll-to-edge-button {
   position: fixed;
-  z-index: 1300;
+
+  // Above the app bar (1100), below drawers, popovers and dialogs (1200+).
+  z-index: 1150;
   right: 24px;
   bottom: 24px;
 

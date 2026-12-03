@@ -1,24 +1,37 @@
-import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
+import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
 import FilterAltOffRoundedIcon from '@mui/icons-material/FilterAltOffRounded';
 import {
   Alert,
+  Badge,
   Box,
   Button,
   Chip,
   CircularProgress,
+  ClickAwayListener,
   Container,
   Dialog,
   DialogContent,
+  Drawer,
+  IconButton,
+  InputAdornment,
   Link as MuiLink,
+  Paper,
+  Popper,
   Slider,
   Stack,
-  Typography
+  TextField,
+  Typography,
+  useMediaQuery,
+  useTheme
 } from '@mui/material';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   memo,
   useCallback,
+  useDeferredValue,
   useEffect,
   useMemo,
   useState,
@@ -365,7 +378,6 @@ export function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
   const [sortPreference, setSortPreference] = useState(readSortPreference);
   const [filterPreference, setFilterPreference] = useState(readFilterPreference);
   const [filterPending, startFilterTransition] = useTransition();
@@ -381,10 +393,23 @@ export function HomePage() {
   } = useHiddenCoins();
   const [contextMenu, setContextMenu] = useState<TokenContextMenuState | null>(null);
   const { totalSupplyFilters, minUnlockFilter, maxUnlockFilter } = filterPreference;
-  const filtersActive =
-    totalSupplyFilters.length > 0 ||
-    minUnlockFilter !== DEFAULT_MIN_UNLOCK_FILTER ||
-    maxUnlockFilter !== DEFAULT_UNLOCK_FILTER;
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filtersAnchor, setFiltersAnchor] = useState<HTMLElement | null>(null);
+  // Choices made in the Filters panel; applied only when the user presses Apply.
+  const [filterDraft, setFilterDraft] = useState<FilterPreference>(filterPreference);
+  const filterDraftActive =
+    filterDraft.totalSupplyFilters.length > 0 ||
+    filterDraft.minUnlockFilter !== DEFAULT_MIN_UNLOCK_FILTER ||
+    filterDraft.maxUnlockFilter !== DEFAULT_UNLOCK_FILTER;
+  const theme = useTheme();
+  const isSmallScreen = useMediaQuery(theme.breakpoints.down('sm'));
+  const normalizedSearch = useDeferredValue(searchQuery.trim().toLowerCase());
+  const activeFilterCount =
+    (totalSupplyFilters.length > 0 ? 1 : 0) +
+    (minUnlockFilter !== DEFAULT_MIN_UNLOCK_FILTER || maxUnlockFilter !== DEFAULT_UNLOCK_FILTER
+      ? 1
+      : 0);
+  const filtersActive = searchQuery.trim() !== '' || activeFilterCount > 0;
   const { field: sortField, direction: sortDirection } = sortPreference;
   useEffect(() => {
     if (filterLoading === null) return;
@@ -419,7 +444,7 @@ export function HomePage() {
 
     void loadTokens();
     return () => controller.abort();
-  }, [refreshKey]);
+  }, []);
 
   useEffect(() => {
     window.localStorage.setItem(
@@ -442,11 +467,15 @@ export function HomePage() {
   );
   const matchesFilters = useCallback(
     (token: BscAlphaToken) =>
+      (normalizedSearch === '' ||
+        token.symbol.toLowerCase().includes(normalizedSearch) ||
+        token.name.toLowerCase().includes(normalizedSearch) ||
+        token.futuresSymbol.toLowerCase().includes(normalizedSearch)) &&
       token.unlockedPercent >= minUnlockFilter &&
       token.unlockedPercent <= maxUnlockFilter &&
       (totalSupplyFilters.length === 0 ||
         totalSupplyFilters.some((supply) => token.totalSupply === supply)),
-    [totalSupplyFilters, minUnlockFilter, maxUnlockFilter]
+    [normalizedSearch, totalSupplyFilters, minUnlockFilter, maxUnlockFilter]
   );
   const filteredTokens = useMemo(
     () => visibleTokens.filter(matchesFilters),
@@ -496,8 +525,23 @@ export function HomePage() {
     startFilterTransition(update);
   }
 
-  function resetFilters() {
-    applyFilter(() => setFilterPreference({ ...DEFAULT_FILTER_PREFERENCE }));
+  function applyFilterDraft() {
+    const draft = filterDraft;
+    setFiltersAnchor(null);
+    const changed =
+      draft.minUnlockFilter !== minUnlockFilter ||
+      draft.maxUnlockFilter !== maxUnlockFilter ||
+      draft.totalSupplyFilters.length !== totalSupplyFilters.length ||
+      draft.totalSupplyFilters.some((supply) => !totalSupplyFilters.includes(supply));
+    if (changed) {
+      applyFilter(() =>
+        setFilterPreference({ ...draft, totalSupplyFilters: [...draft.totalSupplyFilters] })
+      );
+    }
+  }
+
+  function resetFilterDraft() {
+    setFilterDraft({ ...DEFAULT_FILTER_PREFERENCE });
   }
 
   const openTokenMenu = useCallback(
@@ -560,6 +604,67 @@ export function HomePage() {
     [sortField, sortDirection, handleSort]
   );
 
+  const filtersOpen = filtersAnchor !== null;
+  const closeFilters = () => setFiltersAnchor(null);
+  function handleFiltersClickAway(event: MouseEvent | TouchEvent) {
+    if (event.target instanceof Node && filtersAnchor?.contains(event.target)) return;
+    if (event.target instanceof Element && event.target.closest('[role="dialog"]')) return;
+    closeFilters();
+  }
+
+  const filterPanel = (
+    <Box
+      role="dialog"
+      aria-label="Filters"
+      id="p-crypto-dashboard-filters"
+      className="p-crypto-dashboard__filters"
+    >
+      <IconButton
+        aria-label="Close filters"
+        onClick={closeFilters}
+        sx={{ position: 'absolute', top: -8, right: -8 }}
+      >
+        <CloseRoundedIcon />
+      </IconButton>
+      <TotalSupplyFilter
+        value={filterDraft.totalSupplyFilters}
+        onChange={(value) => setFilterDraft((draft) => ({ ...draft, totalSupplyFilters: value }))}
+      />
+      <Box
+        role="group"
+        aria-label="Filter by unlocked range"
+        className="p-crypto-dashboard__quick-filter p-crypto-dashboard__unlock-filter"
+      >
+        <Typography className="p-crypto-dashboard__quick-filter-label">% Unlocked</Typography>
+        <Box className="p-crypto-dashboard__unlock-range">
+          <UnlockRangeSlider
+            minimum={filterDraft.minUnlockFilter}
+            maximum={filterDraft.maxUnlockFilter}
+            onChange={(minimum, maximum) =>
+              setFilterDraft((draft) => ({
+                ...draft,
+                minUnlockFilter: minimum,
+                maxUnlockFilter: maximum
+              }))
+            }
+          />
+        </Box>
+      </Box>
+      <Box className="p-crypto-dashboard__filters-actions">
+        <Button
+          startIcon={<FilterAltOffRoundedIcon />}
+          onClick={resetFilterDraft}
+          disabled={!filterDraftActive}
+        >
+          Reset filters
+        </Button>
+        <Button onClick={applyFilterDraft} className="p-crypto-dashboard__filters-done">
+          Apply
+        </Button>
+      </Box>
+    </Box>
+  );
+
   return (
     <Container maxWidth="lg" className="p-crypto-dashboard">
       <Box component="main" className="p-crypto-dashboard__main">
@@ -582,41 +687,64 @@ export function HomePage() {
           </Box>
 
           <Box className="p-crypto-dashboard__list-heading">
-            <Box className="p-crypto-dashboard__filters">
-              <TotalSupplyFilter
-                value={totalSupplyFilters}
-                onChange={(value) => {
-                  applyFilter(() => {
-                    setFilterPreference((current) => ({ ...current, totalSupplyFilters: value }));
-                  });
+            <Box className="p-crypto-dashboard__toolbar">
+              <TextField
+                type="text"
+                label="Search"
+                placeholder="Symbol or name"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                autoComplete="off"
+                fullWidth
+                className="p-crypto-dashboard__search"
+                slotProps={{
+                  htmlInput: { 'aria-label': 'Search by symbol or name', role: 'searchbox' },
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <SearchRoundedIcon />
+                      </InputAdornment>
+                    ),
+                    endAdornment: searchQuery ? (
+                      <InputAdornment position="end">
+                        <IconButton
+                          aria-label="Clear search"
+                          edge="end"
+                          onClick={() => setSearchQuery('')}
+                        >
+                          <CloseRoundedIcon />
+                        </IconButton>
+                      </InputAdornment>
+                    ) : null
+                  }
                 }}
               />
-              <Box
-                role="group"
-                aria-label="Filter by unlocked range"
-                className="p-crypto-dashboard__quick-filter p-crypto-dashboard__unlock-filter"
+              <Badge
+                badgeContent={activeFilterCount}
+                color="primary"
+                invisible={activeFilterCount === 0}
+                className="p-crypto-dashboard__filters-badge"
               >
-                <Typography className="p-crypto-dashboard__quick-filter-label">
-                  % Unlocked
-                </Typography>
-                <Box className="p-crypto-dashboard__unlock-range">
-                  <UnlockRangeSlider
-                    minimum={minUnlockFilter}
-                    maximum={maxUnlockFilter}
-                    onChange={(minimum, maximum) => {
-                      if (minimum !== minUnlockFilter || maximum !== maxUnlockFilter) {
-                        applyFilter(() => {
-                          setFilterPreference((current) => ({
-                            ...current,
-                            minUnlockFilter: minimum,
-                            maxUnlockFilter: maximum
-                          }));
-                        });
-                      }
-                    }}
-                  />
-                </Box>
-              </Box>
+                <Button
+                  variant="outlined"
+                  startIcon={<TuneRoundedIcon />}
+                  aria-label={
+                    activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : 'Filters'
+                  }
+                  aria-haspopup="dialog"
+                  aria-expanded={filtersOpen}
+                  onClick={(event) => {
+                    const button = event.currentTarget;
+                    if (!filtersOpen) {
+                      setFilterDraft({ ...filterPreference });
+                    }
+                    setFiltersAnchor(filtersOpen ? null : button);
+                  }}
+                  className="p-crypto-dashboard__filters-toggle"
+                >
+                  Filters
+                </Button>
+              </Badge>
             </Box>
             <Box className="p-crypto-dashboard__list-status">
               <Stack
@@ -663,31 +791,37 @@ export function HomePage() {
                   </Typography>
                 )}
               </Stack>
-              <Box className="p-crypto-dashboard__list-actions">
-                <Button
-                  variant="outlined"
-                  startIcon={<FilterAltOffRoundedIcon />}
-                  onClick={resetFilters}
-                  disabled={!filtersActive}
-                  className="p-crypto-dashboard__reset-filters"
-                >
-                  Reset filters
-                </Button>
-                <Button
-                  variant="outlined"
-                  startIcon={<RefreshRoundedIcon />}
-                  onClick={() => {
-                    setLoading(true);
-                    setRefreshKey((key) => key + 1);
-                  }}
-                  disabled={loading}
-                  className="p-crypto-dashboard__refresh"
-                >
-                  Refresh
-                </Button>
-              </Box>
             </Box>
           </Box>
+          {isSmallScreen ? (
+            <Drawer
+              anchor="bottom"
+              open={filtersOpen}
+              onClose={closeFilters}
+              slotProps={{ paper: { className: 'p-crypto-dashboard__filters-sheet' } }}
+            >
+              {filterPanel}
+            </Drawer>
+          ) : (
+            <Popper
+              open={filtersOpen}
+              anchorEl={filtersAnchor}
+              placement="bottom-end"
+              className="p-crypto-dashboard__filters-popper"
+            >
+              <ClickAwayListener onClickAway={handleFiltersClickAway}>
+                <Paper
+                  elevation={8}
+                  className="p-crypto-dashboard__filters-paper"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') closeFilters();
+                  }}
+                >
+                  {filterPanel}
+                </Paper>
+              </ClickAwayListener>
+            </Popper>
+          )}
 
           <Box className="p-crypto-dashboard__list-panel">
             {error && (
@@ -776,22 +910,18 @@ export function HomePage() {
             context="home"
             onClose={clearHiddenCoinsFeedback}
           />
-          {((refreshKey > 0 && loading) || filterPending || filterLoading !== null) && (
+          {(filterPending || filterLoading !== null) && (
             <Dialog
               open
               slotProps={{
                 paper: {
-                  'aria-label':
-                    refreshKey > 0 && loading ? 'Refreshing tokens' : 'Filtering tokens',
+                  'aria-label': 'Filtering tokens',
                   'aria-labelledby': undefined
                 }
               }}
             >
               <DialogContent className="p-crypto-dashboard__loading-dialog">
-                <CircularProgress
-                  size={32}
-                  aria-label={refreshKey > 0 && loading ? 'Refreshing tokens' : 'Filtering tokens'}
-                />
+                <CircularProgress size={32} aria-label="Filtering tokens" />
               </DialogContent>
             </Dialog>
           )}
